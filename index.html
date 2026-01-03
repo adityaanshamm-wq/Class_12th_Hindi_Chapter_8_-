@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>सिपाही की माँ — इंटरएक्टिव क्विज़</title>
+  <style>
+    :root{
+      --bg:#0f172a;          /* slate-900 */
+      --card:#111827;        /* gray-900 */
+      --text:#e5e7eb;        /* gray-200 */
+      --muted:#94a3b8;       /* slate-400 */
+      --accent:#22c55e;      /* green-500 */
+      --danger:#ef4444;      /* red-500 */
+      --primary:#3b82f6;     /* blue-500 */
+    }
+    html,body{ height:100%; }
+    body{
+      margin:0; font-family:system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      background:linear-gradient(180deg,#0b1023,#0f172a 40%,#0b1023);
+      color:var(--text);
+      display:flex; align-items:center; justify-content:center; /* center the quiz on screen */
+    }
+    .container{ width:100%; max-width:880px; padding:16px; }
+    .card{
+      background:var(--card);
+      border:1px solid #1f2937; border-radius:16px; box-shadow:0 10px 30px rgba(0,0,0,.35);
+      overflow:hidden;
+    }
+    header{
+      padding:18px 20px; border-bottom:1px solid #1f2937;
+      display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+    }
+    .title{ font-weight:800; letter-spacing:.2px; }
+    .progress{
+      width:42%; max-width:340px; background:#0b1222; border-radius:999px; height:10px; overflow:hidden; border:1px solid #1f243a;
+    }
+    .bar{ height:100%; width:0%; background:linear-gradient(90deg,#3b82f6,#22c55e); transition:width .35s ease; }
+
+    .content{ padding:20px; }
+    .question{
+      font-size:1.12rem; line-height:1.55; margin-bottom:14px; font-weight:800;
+    }
+    .options{ display:grid; gap:10px; }
+    .option{
+      border:1px solid #1f2937; border-radius:12px; padding:12px 14px;
+      background:#0b1222; color:var(--text);
+      display:flex; gap:12px; align-items:flex-start; cursor:pointer;
+      transition:transform .08s ease, border-color .2s ease, background .2s ease;
+      user-select:none;
+    }
+    .option:hover{ border-color:#334155; }
+    .option:active{ transform:scale(.99); }
+    .opt-label{
+      font-weight:800; color:#93c5fd; min-width:28px;
+    }
+    .correct{ background:rgba(34,197,94,.12); border-color:var(--accent); }
+    .wrong{ background:rgba(239,68,68,.12); border-color:var(--danger); }
+    .disabled{ pointer-events:none; opacity:.98; }
+
+    .status{
+      margin-top:14px; font-size:.95rem; color:var(--muted);
+      min-height:24px; display:flex; justify-content:space-between; align-items:center; gap:8px;
+    }
+    .scoreline{ font-weight:800; color:#93c5fd; }
+
+    .controls{
+      display:flex; justify-content:center; align-items:center;
+      padding:16px; border-top:1px solid #1f2937; gap:12px;
+    }
+    .btn{
+      appearance:none; border:none; border-radius:999px;
+      padding:12px 20px; font-weight:800; cursor:pointer;
+      transition:transform .08s ease, box-shadow .2s ease, background .2s ease;
+    }
+    .btn-primary{
+      background:var(--primary); color:white;
+      box-shadow:0 8px 20px rgba(59,130,246,.35);
+    }
+    .btn-primary:active{ transform:scale(.98); }
+    .btn:disabled{ opacity:.55; cursor:not-allowed; box-shadow:none; }
+
+    /* Final screen */
+    .final{ text-align:center; padding:30px 20px; }
+    .final h2{
+      margin:0; font-size:1.6rem;
+      background:linear-gradient(90deg,#22c55e,#3b82f6);
+      -webkit-background-clip:text; background-clip:text; color:transparent;
+      font-weight:800;
+    }
+    .final p{ color:var(--muted); margin:8px 0 18px; }
+    .emoji{ font-size:2rem; }
+    .pill{
+      display:inline-block; margin-top:8px; padding:10px 14px; border-radius:999px;
+      background:#0b1222; border:1px solid #1f243a; color:#93c5fd; font-weight:800;
+    }
+
+    @media (max-width:480px){
+      .question{ font-size:1.04rem; }
+      header .progress{ width:52%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card" id="card">
+      <header>
+        <div class="title">सिपाही की माँ — क्विज़</div>
+        <div class="progress" aria-label="Progress">
+          <div class="bar" id="bar"></div>
+        </div>
+      </header>
+
+      <div class="content" id="content">
+        <!-- Slide content injected here -->
+      </div>
+
+      <div class="controls">
+        <button class="btn btn-primary" id="nextBtn" disabled>Next ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Place ding.mp3 and dong.mp3 in the same folder as this HTML -->
+  <audio id="ding" preload="auto" src="ding.mp3"></audio>
+  <audio id="dong" preload="auto" src="dong.mp3"></audio>
+
+  <script>
+    const labels = ["A","B","C","D"];
+
+    // Question bank (31)
+    const QA = [
+      { q:"मोहन राकेश की एकांकी का शीर्षक है ?", opts:["रोज","सिपाही की मां","शिक्षा","जूठन"], ans:1 },
+      { q:"कौन कहता है ? ― “मैं इसकी लाश लेकर ले जाकर चील और कौऔं के आगे डाल दूंगा।“", opts:["मानक","सिपाही","दीनू","चौधरी"], ans:1 },
+      { q:"सिपाही की मां किस एकांकी संग्रह से लिया गया है ?", opts:["उसर","भोर का तारा","रेशमी टाई","अंडे के छिलके तथा अन्य एकांकी"], ans:3 },
+      { q:"किस पाठ से यह उद्धरण आया है ? “फौजी वहां लड़ने के लिए हैं, वह भाग नहीं सकते। जो फौज छोड़कर भागता है, उसे गोली मार दी जाती हैं……”", opts:["हंसते हुए मेरा अकेलापन","प्रगीत और समाज","सिपाही की मां","ओ सदानीरा"], ans:2 },
+      { q:"मोहन राकेश का जन्म कब हुआ था ?", opts:["8 जनवरी 1925","18 फरवरी 1930","20 जनवरी 1926","14 जनवरी 1931"], ans:0 },
+      { q:"इनमें कौन सी कृति मोहन राकेश की हैं ?", opts:["जिंदगी मुस्कुराई","जानवर और जानवर","कोसी का घटवार","बहती गंगा"], ans:1 },
+      { q:"कौन सी कृति मोहन राकेश की नहीं है ?", opts:["एक और जिंदगी","अंधेरे बंद कमरे","इतिहास और आलोचना","आधे अधूर"], ans:2 },
+      { q:"मुन्नी और मानक की मां का क्या नाम है ?", opts:["कृष्णा","किशनि","बिशनी","विमली"], ans:2 },
+      { q:"सिपाही की मां के अनुसार लड़ाई कहां हो रही है ?", opts:["लाहौर में","बर्मा में","बंगाल में","जापान में"], ans:1 },
+      { q:"सिपाही की मां कौन है ?", opts:["द्रुपददेई","बिशनदेई","लखनदेई","हरखदेई"], ans:1 },
+      { q:"सिपाही की माँ एकांकी में कुंती कौन है ?", opts:["बिशनदेई की बहन","सिपाही की मां","मुन्नी की मौसी","पड़ोंसिन"], ans:3 },
+      { q:"‛रवेस’ क्या होता है ?", opts:["रेशमी चादर","ऊनि चादर","मोटे सूत की बनी चादर","कंबल"], ans:2 },
+      { q:"निम्नलिखित में बिसनी की पड़ोसन कौन है ?", opts:["आभा","विमला","कुंती","माधुरी"], ans:2 },
+      { q:"मुन्नी किस दिन मानाक कि चिट्ठी के आने की भविष्यवाणी करती है ?", opts:["बुधवार को","बृहस्पतिवार को","सोमवार को","मंगलवार को"], ans:3 },
+      { q:"मुन्नी की अवस्था क्या थी?", opts:["14 वर्ष","12 वर्ष","13 वर्ष","18 वर्ष"], ans:0 },
+      { q:"आज की डाक में चौधरी के लिये क्या आया था?", opts:["पेंशन का मनीआर्डर","उसका बुलावा","उसके पुत्र का पत्र","कुछ भी नहीं"], ans:0 },
+      { q:"मुन्नी की कौन-सी सहेली बैसाख में चली जायेगी?", opts:["धन्नो","मुक्ता","भारती","बिंदिया"], ans:0 },
+      { q:"दो आगन्तुक लड़कियाँ क्या माँग रही थीं?", opts:["रोटी","कपड़े","दाल-चावल","पैसा"], ans:2 },
+      { q:"‘परमात्मा आपको सुखी रखे’ यह वाक्य किसका है?", opts:["चौधरी","कुन्ती","आगन्तुक लड़कियाँ","पुरोहित"], ans:2 },
+      { q:"मुन्नी को सबेरे उठकर कहाँ जाना था?", opts:["बाजरा लाने","पानी लाने","गोबर लाने","सब्जी लाने"], ans:2 },
+      { q:"‘सिपाही की माँ’ एकांकी के एकांकीकार कौन है?", opts:["मोहन राकेश","दिनकर","अज्ञेय","भगतसिंह"], ans:0 },
+      { q:"मोहन राकेश नहीं जाने जाते-", opts:["कहानी के लिए","कविता के लिए","नाटक के लिए","उपन्यास के लिए"], ans:1 },
+      { q:"‘सिपाही के माँ’ की रचना विधा है-", opts:["एकांकी","उपन्यास","नाटक","कहानी"], ans:0 },
+      { q:"सिपाही की माँ निम्नांकित में से कौन है?", opts:["कुन्ती","मुन्नी","बिशनी","इनमें से कोई नहीं"], ans:2 },
+      { q:"‘सिपाही की माँ’ एकांकी में कुल पात्र हैं-", opts:["चार","आठ","छह","पांच"], ans:1 },
+      { q:"किसके कड़ों के मोती तारों की तरह चमकते हैं?", opts:["तारो के","बन्तो के","मुन्नी के","कुन्ती के"], ans:0 },
+      { q:"मोहन राकेश रचित नाटक संग्रह है-", opts:["उत्तर प्रियदर्शी","पहला राजा","सत्य हरिश्चन्द्र","आषाढ़ का एक दिन"], ans:3 },
+      { q:"मोहन राकेश के बचपन का क्या नाम था?", opts:["मदन मोहन गुगलानी","कृष्णमोहन मुगलानी","राधाकृष्ण मुगलानी","रामकृष्ण मुगलानी"], ans:0 },
+      { q:"नाटक के क्षेत्र में जयशंकर प्रसाद के बाद की सबसे बड़ी प्रतिभा कौन माने जाते हैं?", opts:["चन्द्रधर शर्मा गुलेरी","बालकृष्ण भट्ट","जयप्रकाश नारायण","मोहन राकेश"], ans:3 },
+      { q:"मोहन राकेश किस आन्दोलन के प्रमुख हस्ताक्षर थे?", opts:["नई कहानी आन्दोलन के","कविता आन्दोलन के","स्वाधीनता आन्दोलन के","समाज सुधार आन्दोलन के"], ans:0 },
+      { q:"‘सिपाही की माँ’ शीर्षक पाठ में, हड्डियों का चलता-फिरता ढाँचा कौन है?", opts:["पलटू राम","दीनू कुम्हार","सियाराम मोची","पण्डित दीनानाथ"], ans:3 },
+    ];
+
+    // State
+    let idx = 0;
+    let score = 0;
+    let locked = false; // prevent double-taps
+    const contentEl = document.getElementById('content');
+    const nextBtn = document.getElementById('nextBtn');
+    const bar = document.getElementById('bar');
+    const ding = document.getElementById('ding');
+    const dong = document.getElementById('dong');
+
+    function renderQuestion(i){
+      const total = QA.length;
+      const q = QA[i];
+
+      // Progress
+      const pct = Math.round((i)/total*100);
+      bar.style.width = pct + '%';
+
+      contentEl.innerHTML = `
+        <div class="question">${i+1}. ${q.q}</div>
+        <div class="options" id="options">
+          ${q.opts.map((t, k) => `
+            <div class="option" data-idx="${k}">
+              <div class="opt-label">${labels[k]}</div>
+              <div class="opt-text">${t}</div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="status" id="status">
+          <span class="scoreline">Score: ${score}/${i}</span>
+          <span>${i+1} / ${total}</span>
+        </div>
+      `;
+      nextBtn.disabled = true;
+      locked = false;
+
+      const opts = Array.from(document.querySelectorAll('.option'));
+      opts.forEach(opt => {
+        opt.addEventListener('click', () => onSelect(opt, i, q.ans, opts), { once:true });
+      });
+    }
+
+    function onSelect(optEl, i, correctIdx, allOpts){
+      if(locked) return;
+      locked = true;
+
+      const picked = Number(optEl.dataset.idx);
+      if(picked === correctIdx){
+        optEl.classList.add('correct');
+        try { ding.currentTime = 0; ding.play(); } catch(e){}
+        score++;
+        setStatus(`सही! ✅`);
+      } else {
+        optEl.classList.add('wrong');
+        const corr = allOpts.find(o => Number(o.dataset.idx) === correctIdx);
+        if(corr) corr.classList.add('correct');
+        try { dong.currentTime = 0; dong.play(); } catch(e){}
+        setStatus(`गलत! ❌ सही उत्तर हाइलाइट किया गया है।`);
+      }
+
+      allOpts.forEach(o => o.classList.add('disabled'));
+      nextBtn.disabled = false;
+    }
+
+    function setStatus(text){
+      const status = document.getElementById('status');
+      status.innerHTML = `
+        <span>${text}</span>
+        <span class="scoreline">Score: ${score}/${idx+1}</span>
+      `;
+    }
+
+    function renderFinal(){
+      bar.style.width = '100%';
+      const percent = Math.round((score/QA.length)*100);
+      contentEl.innerHTML = `
+        <div class="final">
+          <div class="emoji">🎉</div>
+          <h2>Congratulations</h2>
+          <p>आपने क्विज़ पूरा किया!</p>
+          <div class="pill">Final Score: ${score}/${QA.length} (${percent}%)</div>
+        </div>
+      `;
+      nextBtn.textContent = "Restart ↻";
+      nextBtn.disabled = false;
+    }
+
+    nextBtn.addEventListener('click', () => {
+      if(idx < QA.length - 1){
+        idx++;
+        renderQuestion(idx);
+      } else if (idx === QA.length - 1){
+        renderFinal();
+        idx++; // move past end
+      } else {
+        // restart
+        idx = 0; score = 0;
+        nextBtn.textContent = "Next ▶";
+        renderQuestion(idx);
+      }
+    });
+
+    // init
+    renderQuestion(idx);
+  </script>
+</body>
+</html>
